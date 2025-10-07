@@ -1,0 +1,9 @@
+services:
+  postgres:
+    image: 'postgres:latest'
+    environment:
+      - 'POSTGRES_DB=spay'
+      - 'POSTGRES_PASSWORD=spay'
+      - 'POSTGRES_USER=spay'
+    ports:
+      - '5432:5432'
