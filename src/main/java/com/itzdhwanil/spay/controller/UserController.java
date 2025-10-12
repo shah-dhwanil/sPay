@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +30,9 @@ import com.itzdhwanil.spay.dto.UserResponse;
 import com.itzdhwanil.spay.dto.UserSearchParams;
 import com.itzdhwanil.spay.entity.User;
 import com.itzdhwanil.spay.exception.AuthenticationFailedException;
+import com.itzdhwanil.spay.exception.UnauthorizedAccessException;
 import com.itzdhwanil.spay.exception.UserNotFoundException;
+import com.itzdhwanil.spay.security.CurrentUser;
 import com.itzdhwanil.spay.service.UserService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,10 +51,12 @@ import jakarta.validation.Valid;
 public class UserController {
     
     private final UserService userService;
+    private final CurrentUser currentUser;
     
     @Autowired
-    public UserController(UserService userService) {
+    public UserController(UserService userService, CurrentUser currentUser) {
         this.userService = userService;
+        this.currentUser = currentUser;
     }
     
     @PostMapping
@@ -181,10 +186,32 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
     
+    @GetMapping("/me")
+    @Operation(
+        summary = "Get current user's profile", 
+        description = "Returns the authenticated user's profile"
+    )
+    @ApiResponses(value = {
+        @ApiResponse(
+            responseCode = "200", 
+            description = "Successfully retrieved current user's profile",
+            content = @Content(schema = @Schema(implementation = UserResponse.class))
+        ),
+        @ApiResponse(
+            responseCode = "404", 
+            description = "User not found"
+        )
+    })
+    public ResponseEntity<UserResponse> getCurrentUser() {
+        User user = currentUser.getUser();
+        UserResponse response = UserResponse.fromEntity(user);
+        return ResponseEntity.ok(response);
+    }
+    
     @PutMapping("/{userId}/name")
     @Operation(
         summary = "Update user's name", 
-        description = "Updates a user's name by their UUID"
+        description = "Updates the authenticated user's name. Users can only update their own information."
     )
     @ApiResponses(value = {
         @ApiResponse(
@@ -197,6 +224,10 @@ public class UserController {
             description = "User not found"
         ),
         @ApiResponse(
+            responseCode = "403", 
+            description = "Forbidden - You can only update your own profile"
+        ),
+        @ApiResponse(
             responseCode = "400", 
             description = "Invalid input data"
         )
@@ -207,6 +238,11 @@ public class UserController {
             UUID userId,
             
             @Valid @RequestBody UpdateUserNameRequest request) {
+        
+        // Check if the authenticated user is trying to update their own profile
+        if (!currentUser.isCurrentUser(userId)) {
+            throw new UnauthorizedAccessException("You can only update your own profile");
+        }
         
         User updatedUser = userService.updateUser(
                 userId,
@@ -223,7 +259,7 @@ public class UserController {
     @DeleteMapping("/{userId}")
     @Operation(
         summary = "Delete a user", 
-        description = "Deletes a user by their UUID"
+        description = "Deletes the authenticated user's account. Users can only delete their own account."
     )
     @ApiResponses(value = {
         @ApiResponse(
@@ -233,12 +269,21 @@ public class UserController {
         @ApiResponse(
             responseCode = "404", 
             description = "User not found"
+        ),
+        @ApiResponse(
+            responseCode = "403", 
+            description = "Forbidden - You can only delete your own account"
         )
     })
     public ResponseEntity<Void> deleteUser(
             @PathVariable 
             @Parameter(description = "User's UUID", example = "123e4567-e89b-12d3-a456-426614174000") 
             UUID userId) {
+        
+        // Check if the authenticated user is trying to delete their own account
+        if (!currentUser.isCurrentUser(userId)) {
+            throw new UnauthorizedAccessException("You can only delete your own account");
+        }
         
         userService.deleteUser(userId);
         return ResponseEntity.noContent().build();
@@ -247,7 +292,7 @@ public class UserController {
     @PutMapping("/{userId}/password")
     @Operation(
         summary = "Change user's password", 
-        description = "Changes a user's password after verifying the current password"
+        description = "Changes the authenticated user's password after verifying the current password. Users can only change their own password."
     )
     @ApiResponses(value = {
         @ApiResponse(
@@ -258,6 +303,10 @@ public class UserController {
         @ApiResponse(
             responseCode = "404", 
             description = "User not found"
+        ),
+        @ApiResponse(
+            responseCode = "403", 
+            description = "Forbidden - You can only change your own password"
         ),
         @ApiResponse(
             responseCode = "401", 
@@ -274,6 +323,11 @@ public class UserController {
             UUID userId,
             
             @Valid @RequestBody ChangePasswordRequest request) {
+        
+        // Check if the authenticated user is trying to change their own password
+        if (!currentUser.isCurrentUser(userId)) {
+            throw new UnauthorizedAccessException("You can only change your own password");
+        }
         
         try {
             User updatedUser = userService.changePassword(
