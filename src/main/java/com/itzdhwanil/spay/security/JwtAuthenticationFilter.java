@@ -39,9 +39,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         
         // Skip token validation for public endpoints
         String requestURI = request.getRequestURI();
+        String method = request.getMethod();
         if (requestURI.startsWith("/api/v1/auth/") || 
             requestURI.startsWith("/api-docs") || 
-            requestURI.startsWith("/swagger-ui")) {
+            requestURI.startsWith("/swagger-ui") ||
+            (method.equals("POST") && requestURI.equals("/api/v1/users"))) {
             filterChain.doFilter(request, response);
             return;
         }

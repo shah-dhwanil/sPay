@@ -25,6 +25,17 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
     }
 
+    @ExceptionHandler(WalletNotFoundException.class)
+    public ResponseEntity<Object> handleWalletNotFoundException(WalletNotFoundException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", LocalDateTime.now());
+        body.put("message", ex.getMessage());
+        body.put("status", HttpStatus.NOT_FOUND.value());
+        body.put("error", "Wallet Not Found");
+        
+        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
+    }
+
     @ExceptionHandler(DuplicateUserFoundException.class)
     public ResponseEntity<Object> handleDuplicateUserFoundException(DuplicateUserFoundException ex) {
         Map<String, Object> body = new HashMap<>();
@@ -60,6 +71,17 @@ public class GlobalExceptionHandler {
         if (ex.getFieldName() != null) {
             body.put("field", ex.getFieldName());
         }
+        
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(InsufficientBalanceException.class)
+    public ResponseEntity<Object> handleInsufficientBalanceException(InsufficientBalanceException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", LocalDateTime.now());
+        body.put("message", ex.getMessage());
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("error", "Insufficient Balance");
         
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }

@@ -2,6 +2,7 @@ package com.itzdhwanil.spay.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -10,9 +11,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.itzdhwanil.spay.entity.User;
+import com.itzdhwanil.spay.entity.Wallet;
 import com.itzdhwanil.spay.enums.AccountType;
+import com.itzdhwanil.spay.enums.Currency;
 import com.itzdhwanil.spay.exception.AuthenticationFailedException;
 import com.itzdhwanil.spay.exception.DuplicateUserFoundException;
 import com.itzdhwanil.spay.exception.UserNotFoundException;
@@ -23,15 +27,17 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final WalletService walletService;
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, WalletService walletService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.walletService = walletService;
     }
 
     /**
-     * Create a new user
+     * Create a new user with a default wallet
      * 
      * @param name user's full name
      * @param spayId unique spayId
@@ -40,9 +46,10 @@ public class UserService {
      * @param password raw password (will be encoded)
      * @param accountType type of account
      * @param profilePictureUrl optional profile picture URL
-     * @return the created user
+     * @return the created user with wallet
      * @throws DuplicateUserFoundException if any unique field already exists
      */
+    @Transactional
     public User createUser(String name, String spayId, String email, String phoneNumber, 
                            String password, AccountType accountType, String profilePictureUrl) {
         
@@ -70,7 +77,17 @@ public class UserService {
                 .profilePictureUrl(profilePictureUrl)
                 .build();
         
-        return userRepository.save(user);
+        // Save the user first to generate an ID
+        user = userRepository.save(user);
+        
+        // Create a default wallet with zero balance and the default system currency
+        Currency defaultCurrency = Currency.INR; // Using USD as default
+
+        // Create and associate wallet with user
+        walletService.createWalletForUser(user, 0.0, defaultCurrency);
+        
+        // Return the user with the wallet already associated
+        return user;
     }
     
     /**
@@ -217,6 +234,7 @@ public class UserService {
      * @throws UserNotFoundException if user is not found
      * @throws AuthenticationFailedException if password is incorrect
      */
+    @Transactional
     public User authenticateUser(String identifier, String password) {
         // Try to find the user by different identifiers
         Optional<User> userOpt = userRepository.findByEmail(identifier);
@@ -239,8 +257,10 @@ public class UserService {
             throw new AuthenticationFailedException();
         }
         
+        
         // Update last login timestamp
         user.setLastLoginAt(LocalDateTime.now());
         return userRepository.save(user);
     }
+    
 }
