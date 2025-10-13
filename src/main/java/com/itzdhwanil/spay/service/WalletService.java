@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.itzdhwanil.spay.entity.User;
 import com.itzdhwanil.spay.entity.Wallet;
+import com.itzdhwanil.spay.enums.AccountType;
 import com.itzdhwanil.spay.enums.Currency;
 import com.itzdhwanil.spay.enums.WalletStatus;
 import com.itzdhwanil.spay.exception.InsufficientBalanceException;
@@ -27,11 +28,13 @@ public class WalletService {
 
     private final WalletRepository walletRepository;
     private final UserRepository userRepository;
+    private final TransactionService transactionService;
 
     @Autowired
-    public WalletService(WalletRepository walletRepository, @Lazy UserRepository userRepository) {
+    public WalletService(WalletRepository walletRepository, @Lazy UserRepository userRepository, @Lazy TransactionService transactionService) {
         this.walletRepository = walletRepository;
         this.userRepository = userRepository;
+        this.transactionService = transactionService;
     }
 
     /**
@@ -140,8 +143,8 @@ public class WalletService {
         if (wallet.getStatus() != WalletStatus.ACTIVE) {
             throw new ValidationException("Cannot add money to a " + wallet.getStatus().toString().toLowerCase() + " wallet");
         }
-
-        wallet.setBalance(wallet.getBalance() + amount);
+        transactionService.transferMoney(userRepository.findByAccountType(AccountType.SYSTEM).get().getId(), wallet.getUser().getId(), amount, "Added money to wallet");
+        //wallet.setBalance(wallet.getBalance() + amount);
         return walletRepository.save(wallet);
     }
 
@@ -171,8 +174,8 @@ public class WalletService {
         if (wallet.getBalance() < amount) {
             throw new InsufficientBalanceException(amount, wallet.getBalance());
         }
-
-        wallet.setBalance(wallet.getBalance() - amount);
+        transactionService.transferMoney(wallet.getUser().getId(), userRepository.findByAccountType(AccountType.SYSTEM).get().getId(), amount, "Withdrawed money from wallet");
+        //wallet.setBalance(wallet.getBalance() - amount);
         return walletRepository.save(wallet);
     }
 

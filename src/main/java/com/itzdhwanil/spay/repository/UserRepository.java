@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import com.itzdhwanil.spay.entity.User;
+import com.itzdhwanil.spay.enums.AccountType;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
@@ -58,4 +59,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @return true if the phone number exists, false otherwise
      */
     boolean existsByPhoneNumber(String phoneNumber);
+
+    /**
+     * Find a user by account type SYSTEM
+     * 
+     * @param accountType the account type to search for
+     * @return an Optional containing the user if found
+     */
+    Optional<User> findByAccountType(AccountType accountType);
+    
 }

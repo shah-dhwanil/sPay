@@ -49,7 +49,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         
         final String authHeader = request.getHeader("Authorization");
-        
+        System.out.println("Auth Header: " + authHeader);
         // Check if Authorization header exists
         if (authHeader == null) {
             request.setAttribute("jwtError", "Missing Authorization header");
